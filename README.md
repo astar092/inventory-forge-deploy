@@ -19,7 +19,7 @@ Needs `bash`, `curl` and `jq`, plus a Forge API token in `FORGE_API_TOKEN` or `~
 | `scripts/forge-deploy.sh` | Plan: list the inventory sites on `main` that would be deployed, flagging ones with Forge quick deploy on. Read-only. |
 | `scripts/forge-deploy.sh apply-one <site_id>` | Deploy one site and wait for it. |
 | `scripts/forge-deploy.sh apply-server <server_id_or_name>` | Deploy every inventory site on one server. |
-| `scripts/forge-deploy.sh apply-all` | Deploy the canary (`CANARY`, default abshop.kg) first, then every other site. |
+| `scripts/forge-deploy.sh apply-all` | Deploy every site on the canary server (`CANARY_SERVER`, default 992004, ABShop-BUM-All) first, then the rest only if they all finished. |
 
 Deploys run one at a time per server (`PER_SERVER`) with servers in parallel, and each one is followed until Forge reports `finished` or a failure; a failure prints the end of its log and makes the exit code non-zero. `DEPLOY_EXCLUDE="id id ..."` skips sites. The inventory repo's GitHub workflow runs `apply-all` on every push to `main`, using the secrets `FORGE_API_TOKEN` and `FORGE_SCRIPTS_DEPLOY_KEY` (a read-only deploy key for this repo).
 

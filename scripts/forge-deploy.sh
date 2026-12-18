@@ -5,7 +5,7 @@
 #   scripts/forge-deploy.sh                      plan: read-only, prints which sites would be deployed
 #   scripts/forge-deploy.sh apply-one SITE_ID    deploy one site and wait for it
 #   scripts/forge-deploy.sh apply-server SERVER  deploy every site on one server (id or exact name)
-#   scripts/forge-deploy.sh apply-all            deploy every site: the canary first, then the rest
+#   scripts/forge-deploy.sh apply-all            deploy every site: the canary server first, then the rest
 #
 # Sites on one server deploy one after another (PER_SERVER at a time); servers run in parallel.
 # Each deployment is followed until Forge reports it finished or failed. Exit code is non-zero
@@ -17,8 +17,8 @@
 #   REPO             repository to match (default astar092/inventory)
 #   BRANCH           branch to match (default main); sites on other branches are listed and skipped
 #   DEPLOY_EXCLUDE   site ids never to deploy, separated by commas or spaces
-#   CANARY           site id deployed first and alone in apply-all; the run stops if it fails
-#                    (default 3133538, abshop.kg; empty to skip)
+#   CANARY_SERVER    server (id or exact name) whose sites deploy first in apply-all; the other sites
+#                    deploy only if all of them finish (default 992004, ABShop-BUM-All; empty to skip)
 #   PER_SERVER       deployments running at once on one server (default 1)
 #   POLL             seconds between status checks (default 20)
 #   DEPLOY_TIMEOUT   seconds to wait for one deployment before calling it timed out (default 1800)
@@ -42,7 +42,7 @@ case "$MODE" in
 esac
 
 BRANCH="${BRANCH:-main}"
-CANARY="${CANARY-3133538}"
+CANARY_SERVER="${CANARY_SERVER-992004}"
 PER_SERVER="${PER_SERVER:-1}"
 POLL="${POLL:-20}"
 DEPLOY_TIMEOUT="${DEPLOY_TIMEOUT:-1800}"
@@ -188,16 +188,18 @@ run_until_done() {
 failed_count() { awk -F'\t' '$1 != "ok"' "$TMP/results" | wc -l | tr -d ' '; }
 
 aborted=0
-if [[ "$MODE" == apply-all && -n "$CANARY" ]] && awk -F'\t' -v c="$CANARY" '$2 == c {f=1} END {exit !f}' "$TMP/queue"; then
-  echo "Canary first: site $CANARY"
-  awk -F'\t' -v c="$CANARY" '$2 == c' "$TMP/selected.tsv" > "$TMP/queue"
+CANARY_MATCH='$1 == c || index($3, c " / ") == 1'   # server id, or the server name that starts the label
+if [[ "$MODE" == apply-all && -n "$CANARY_SERVER" ]] && awk -F'\t' -v c="$CANARY_SERVER" "$CANARY_MATCH {f=1} END {exit !f}" "$TMP/queue"; then
+  awk -F'\t' -v c="$CANARY_SERVER" "$CANARY_MATCH" "$TMP/selected.tsv" > "$TMP/queue"
+  canaries="$(wc -l < "$TMP/queue" | tr -d ' ')"
+  echo "Canary first: the $canaries sites on server $CANARY_SERVER"
   run_until_done
   if [[ "$(failed_count)" -gt 0 ]]; then
     aborted=1
-    echo "! Canary did not finish cleanly: not deploying the other $((selected - 1)) sites."
+    echo "! Canary server did not finish cleanly: not deploying the other $((selected - canaries)) sites."
   else
-    awk -F'\t' -v c="$CANARY" '$2 != c' "$TMP/selected.tsv" > "$TMP/queue"
-    echo; echo "Canary finished; deploying the other $((selected - 1)) sites"
+    awk -F'\t' -v c="$CANARY_SERVER" "!($CANARY_MATCH)" "$TMP/selected.tsv" > "$TMP/queue"
+    echo; echo "Canary server finished; deploying the other $((selected - canaries)) sites"
   fi
 fi
 [[ "$aborted" -eq 1 ]] || run_until_done
@@ -215,7 +217,7 @@ fi
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   {
     echo "### Forge deploy: $ok of $selected deployed, $bad failed"
-    [[ "$aborted" -eq 1 ]] && echo && echo "Canary failed, so the other sites were not deployed."
+    [[ "$aborted" -eq 1 ]] && echo && echo "A site on the canary server failed, so the other sites were not deployed."
     echo
     echo "| Result | Time | Site |"
     echo "|---|---|---|"
