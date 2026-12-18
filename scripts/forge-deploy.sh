@@ -16,7 +16,8 @@
 #   FORGE_ORG        organization slug (optional if the token sees exactly one org)
 #   REPO             repository to match (default astar092/inventory)
 #   BRANCH           branch to match (default main); sites on other branches are listed and skipped
-#   DEPLOY_EXCLUDE   site ids never to deploy, separated by commas or spaces
+#   DEPLOY_EXCLUDE   site ids never to deploy, separated by commas or spaces (default: the 4 sites
+#                    below that nothing has ever deployed; set it empty to deploy every site)
 #   CANARY_SERVER    server (id or exact name) whose sites deploy first in apply-all; the other sites
 #                    deploy only if all of them finish (default 992004, ABShop-BUM-All; empty to skip)
 #   PER_SERVER       deployments running at once on one server (default 1)
@@ -46,7 +47,11 @@ CANARY_SERVER="${CANARY_SERVER-992004}"
 PER_SERVER="${PER_SERVER:-1}"
 POLL="${POLL:-20}"
 DEPLOY_TIMEOUT="${DEPLOY_TIMEOUT:-1800}"
-EXCLUDE=" $(tr ',' ' ' <<<"${DEPLOY_EXCLUDE:-}" | tr -s '[:space:]' ' ') "
+# Sites nothing deployed before this script (no deploy hook, quick deploy off); remove an id to start deploying it:
+# 3109861 fabrika-schastya-bum.abshop.kg, 3113480 abshop-domosfera-toktogul, 3133611 abshop-ecoglow,
+# 3354392 ak-orgo-baby-star-2.abshop.kg
+DEPLOY_EXCLUDE="${DEPLOY_EXCLUDE-3109861 3113480 3133611 3354392}"
+EXCLUDE=" $(tr ',' ' ' <<<"$DEPLOY_EXCLUDE" | tr -s '[:space:]' ' ') "
 for n in "$PER_SERVER" "$POLL" "$DEPLOY_TIMEOUT"; do
   [[ "$n" =~ ^[1-9][0-9]*$ ]] || { echo "PER_SERVER, POLL and DEPLOY_TIMEOUT must be positive integers" >&2; exit 1; }
 done

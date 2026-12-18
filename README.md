@@ -21,6 +21,8 @@ Needs `bash`, `curl` and `jq`, plus a Forge API token in `FORGE_API_TOKEN` or `~
 | `scripts/forge-deploy.sh apply-server <server_id_or_name>` | Deploy every inventory site on one server. |
 | `scripts/forge-deploy.sh apply-all` | Deploy every site on the canary server (`CANARY_SERVER`, default 992004, ABShop-BUM-All) first, then the rest only if they all finished. |
 
-Deploys run one at a time per server (`PER_SERVER`) with servers in parallel, and each one is followed until Forge reports `finished` or a failure; a failure prints the end of its log and makes the exit code non-zero. `DEPLOY_EXCLUDE="id id ..."` skips sites. The inventory repo's GitHub workflow runs `apply-all` on every push to `main`, using the secrets `FORGE_API_TOKEN` and `FORGE_SCRIPTS_DEPLOY_KEY` (a read-only deploy key for this repo).
+Deploys run one at a time per server (`PER_SERVER`) with servers in parallel, and each one is followed until Forge reports `finished` or a failure; a failure prints the end of its log and makes the exit code non-zero. `DEPLOY_EXCLUDE` skips sites; its default, listed at the top of the script, holds the 4 sites nothing has ever deployed.
+
+Deploys are manual: nothing deploys on a push to `astar092/inventory`, and Forge quick deploy is off on these sites. Run the script locally, or use **Actions → Deploy inventory sites → Run workflow** in this repo, which runs the same script on GitHub. The workflow needs the secret `FORGE_API_TOKEN` in a `production` environment limited to the `main` branch; use a Forge token made for it, not your `~/.forge-token`.
 
 The scheduler cron is `php<version> /home/<user>/<site>/artisan schedule:run`, hourly at :00. Tasks not scheduled on the hour won't run; use `FREQUENCY=minutely` if needed.

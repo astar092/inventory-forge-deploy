@@ -1,0 +1,40 @@
+name: Deploy inventory sites
+
+# Manual only: Actions > Deploy inventory sites > Run workflow. Nothing deploys on push.
+# Runs scripts/forge-deploy.sh, the same as running it locally: every Forge site built from
+# astar092/inventory on main, found through the Forge API. Canary server, exclusions and timings
+# are the script's defaults (see the top of scripts/forge-deploy.sh).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "plan = list only; apply-one = one site; apply-server = one server; apply-all = every site, canary server first"
+        type: choice
+        options: [plan, apply-one, apply-server, apply-all]
+        default: plan
+      target:
+        description: "Site id (apply-one) or server id or name (apply-server); leave empty otherwise"
+        required: false
+        default: ""
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # FORGE_API_TOKEN lives in this environment; limit the environment to the main branch.
+    environment: production
+    timeout-minutes: 120
+    concurrency:
+      group: forge-deploy
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Run forge-deploy.sh
+        env:
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FORGE_ORG: astar
+          MODE: ${{ inputs.mode }}
+          TARGET: ${{ inputs.target }}
+        run: scripts/forge-deploy.sh "$MODE" ${TARGET:+"$TARGET"}
