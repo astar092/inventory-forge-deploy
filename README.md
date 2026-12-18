@@ -16,6 +16,11 @@ Needs `bash`, `curl` and `jq`, plus a Forge API token in `FORGE_API_TOKEN` or `~
 | `scripts/forge-php-patch.sh` | Plan: show the installed PHP 8.3 patch on each server with inventory sites. Read-only. |
 | `scripts/forge-php-patch.sh apply-one <server_id_or_name>` | Update PHP 8.3 to its latest patch on one server, and wait until it's done. |
 | `scripts/forge-php-patch.sh apply-all` | Do the same on every such server, one at a time. Safe to rerun. Set `PHP=8.2` for another version. |
+| `scripts/forge-deploy.sh` | Plan: list the inventory sites on `main` that would be deployed, flagging ones with Forge quick deploy on. Read-only. |
+| `scripts/forge-deploy.sh apply-one <site_id>` | Deploy one site and wait for it. |
+| `scripts/forge-deploy.sh apply-server <server_id_or_name>` | Deploy every inventory site on one server. |
+| `scripts/forge-deploy.sh apply-all` | Deploy the canary (`CANARY`, default abshop.kg) first, then every other site. |
 
+Deploys run one at a time per server (`PER_SERVER`) with servers in parallel, and each one is followed until Forge reports `finished` or a failure; a failure prints the end of its log and makes the exit code non-zero. `DEPLOY_EXCLUDE="id id ..."` skips sites. The inventory repo's GitHub workflow runs `apply-all` on every push to `main`, using the secrets `FORGE_API_TOKEN` and `FORGE_SCRIPTS_DEPLOY_KEY` (a read-only deploy key for this repo).
 
 The scheduler cron is `php<version> /home/<user>/<site>/artisan schedule:run`, hourly at :00. Tasks not scheduled on the hour won't run; use `FREQUENCY=minutely` if needed.
