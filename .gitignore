@@ -1,0 +1,13 @@
+# Secrets: never commit Forge tokens or env files
+.forge-token
+*.token
+*token*.txt
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local output and OS junk
+*.log
+.DS_Store
