@@ -64,7 +64,8 @@ api() {
     printf . >> "$TMP/requests"
     local args=(-sS -X "$method" -o "$TMP/body" -D "$TMP/headers" -w '%{http_code}'
                 -H "Accept: application/json" -H "Content-Type: application/json")
-    [[ -n "$body" ]] && args+=(--data "$body")
+    # like the token, the body stays out of `ps`: a site's .env goes through here
+    [[ -n "$body" ]] && { printf '%s' "$body" > "$TMP/request"; args+=(--data-binary "@$TMP/request"); }
     code="$(curl "${args[@]}" -K <(printf 'header = "Authorization: Bearer %s"\n' "$TOKEN") "$API$path")" || {
       # network error: retry reads only; a write may have gone through, and a retry could repeat it
       if [[ "$method" == GET && "$attempt" -lt 4 ]]; then echo "  … network error on $method $path, retrying" >&2; sleep 3; continue; fi

@@ -9,6 +9,8 @@ Needs `bash`, `curl` and `jq`, plus a Forge API token in `FORGE_API_TOKEN` or `~
 | Command | What it does |
 |---|---|
 | `scripts/list-sites.sh` | List every site in the organization (any repository, `*` = inventory) and save it to [`sites.txt`](sites.txt). Read-only. |
+| `scripts/new-shop.sh [KEY EMAIL PHONE]` | Generate a new shop's files in `shops/KEY/`; asks for whatever is missing. Changes nothing on Forge. |
+| `scripts/new-shop.sh apply KEY` | Create that shop on Forge: database, site, HTTPS, environment, first deploy, seed, client user, scheduler. |
 | `scripts/forge-scheduler.sh` | Plan: show which inventory sites have the Laravel scheduler cron and which would get it. Read-only. |
 | `scripts/forge-scheduler.sh apply-one <site_id>` | Add the scheduler cron to one site. |
 | `scripts/forge-scheduler.sh apply-server <server_id_or_name>` | Add it to every inventory site on one server. |
@@ -20,6 +22,19 @@ Needs `bash`, `curl` and `jq`, plus a Forge API token in `FORGE_API_TOKEN` or `~
 | `scripts/forge-deploy.sh apply-one <site_id>` | Deploy one site and wait for it. |
 | `scripts/forge-deploy.sh apply-server <server_id_or_name>` | Deploy every inventory site on one server. |
 | `scripts/forge-deploy.sh apply-all` | Deploy every site on the canary server (`CANARY_SERVER`, default 992004, ABShop-BUM-All) first, then the rest only if they all finished. |
+
+### New shop
+
+```bash
+scripts/new-shop.sh dordoi-aibek client@example.com 0555123456 --server ABShop-Dordoi-All --name "Aibek"
+scripts/new-shop.sh apply dordoi-aibek
+```
+
+`--name` is the shop's name (`APP_NAME`), shown in the app, on receipts and in emails; the script asks for it if left out. `KEY` names the domain (`abshop-KEY.on-forge.com`, or `--domain`), the database (`forge_KEY`) and the S3 folder. The shop number (`APP_SHOP_ID`, the barcode prefix) is the one in [`last-shop-id.txt`](last-shop-id.txt) plus 1. Generating a shop updates that file, so commit and push it; pull before generating on another computer. `--number N` sets the number by hand. `SHOP_KEY` and `APP_KEY` are generated. Database, S3 and mail passwords are read from live shops. `shops/` is gitignored because it holds these secrets.
+
+`apply` makes the client an administrator, and the app emails them their password. At the end it prints a WhatsApp message for the client with the links, login and password, also saved as `shops/KEY/message.txt`. If a step fails, fix the cause and rerun it: it continues where it stopped. If Forge creates the site without zero-downtime deployments, `apply` stops before deploying and explains how to recreate the site by hand; then run `scripts/new-shop.sh apply KEY SITE_ID`.
+
+### Deploys
 
 Deploys run one at a time per server (`PER_SERVER`) with servers in parallel, and each one is followed until Forge reports `finished` or a failure; a failure prints the end of its log and makes the exit code non-zero. `DEPLOY_EXCLUDE` skips sites; its default, listed at the top of the script, holds the 4 sites nothing has ever deployed.
 
