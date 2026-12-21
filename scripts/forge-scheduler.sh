@@ -124,8 +124,9 @@ while IFS=$'\t' read -r site_id server_id server_name site_name user php_version
     echo "! $label: could not read scheduled jobs; skipped"
     continue
   fi
-  match="$(jq -rn --argjson a "$sjobs" --argjson b "$sitejobs" --arg p1 "$path/artisan schedule:run" --arg p2 "$path/current/artisan schedule:run" '
-    [($a.data + $b.data)[] | select((.attributes.command // "") | contains($p1) or contains($p2))]
+  # both job lists go in on stdin, not as arguments (Linux limits one argument to 128 KB)
+  match="$(printf '%s\n%s\n' "$sjobs" "$sitejobs" | jq -rs --arg p1 "$path/artisan schedule:run" --arg p2 "$path/current/artisan schedule:run" '
+    [(.[0].data + .[1].data)[] | select((.attributes.command // "") | contains($p1) or contains($p2))]
     | unique_by(.id) | map("job \(.id) [\(.attributes.frequency), \(.attributes.user), \(.attributes.status)] \(.attributes.command)") | join("; ")')"
   if [[ -n "$match" ]]; then
     existing=$((existing + 1))

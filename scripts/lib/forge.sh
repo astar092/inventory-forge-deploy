@@ -90,19 +90,23 @@ api() {
 }
 
 # api_all PATH_WITH_QUERY -> one JSON object {data: [...], included: [...]} from every page.
+# Pages are kept in files and merged by jq reading them, never passed as arguments:
+# Linux limits one argument to 128 KB, and a page of sites with their servers passes that.
 api_all() {
-  local path="$1" sep page cursor="" data='[]' included='[]'
+  local path="$1" sep cursor="" pages
   [[ "$path" == *\?* ]] && sep='&' || sep='?'
+  pages="$(mktemp -d "$TMP/pages.XXXXXX")"
+  local n=0
   while :; do
     local url="$path${sep}page%5Bsize%5D=100"
     [[ -n "$cursor" ]] && url="$url&page%5Bcursor%5D=$(jq -rn --arg c "$cursor" '$c|@uri')"
-    page="$(api GET "$url")" || return 1
-    data="$(jq -c --argjson acc "$data" '$acc + (.data // [])' <<<"$page")"
-    included="$(jq -c --argjson acc "$included" '$acc + (.included // [])' <<<"$page")"
-    cursor="$(jq -r '.meta.next_cursor // empty' <<<"$page")"
+    n=$((n + 1))
+    api GET "$url" > "$pages/$(printf '%05d' "$n").json" || { rm -rf "$pages"; return 1; }
+    cursor="$(jq -r '.meta.next_cursor // empty' "$pages/$(printf '%05d' "$n").json")"
     [[ -n "$cursor" ]] || break
   done
-  jq -cn --argjson d "$data" --argjson i "$included" '{data: $d, included: $i}'
+  jq -cs '{data: (map(.data // []) | add), included: (map(.included // []) | add | unique_by([.type, .id]))}' "$pages"/*.json
+  rm -rf "$pages"
 }
 
 # repo_sites ALL_SITES_JSON -> TSV, one site from REPO per line:
